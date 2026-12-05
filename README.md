@@ -18,3 +18,13 @@ title: Downloading now
 For manual installation, place the JavaScript file under `/config/www/` and register `/local/qbittorrent-downloads-card.js` as a JavaScript module in Dashboard resources.
 
 To track the same device as Seedbox Card, copy its `client:` line into this card's YAML. With a device selected the card calls `qbittorrent.get_torrents`. An empty list includes a summary of the states returned by Home Assistant.
+
+## Per-torrent download speed
+
+Download this repository using **Code → Download ZIP**. Extract it and copy the entire `custom_components/qbittorrent_download_rates` folder into your Home Assistant `/config/custom_components/` directory. Add the following top-level line to `/config/configuration.yaml` and restart Home Assistant:
+
+```yaml
+qbittorrent_download_rates:
+```
+
+Update the dashboard card through HACS and refresh the browser. The Speed column appears automatically when the companion service is available. It reads qBittorrent’s reported bytes per second for each torrent, matched by instance and torrent hash. An unavailable measurement displays a dash.
