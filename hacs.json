@@ -1,4 +1,5 @@
 {
   "name": "qBittorrent Downloads Card",
+  "content_in_root": true,
   "filename": "qbittorrent-downloads-card.js"
 }
