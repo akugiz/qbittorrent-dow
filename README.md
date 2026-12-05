@@ -16,3 +16,5 @@ title: Downloading now
 ```
 
 For manual installation, place the JavaScript file under `/config/www/` and register `/local/qbittorrent-downloads-card.js` as a JavaScript module in Dashboard resources.
+
+To track the same device as Seedbox Card, copy its `client:` line into this card's YAML. With a device selected the card calls `qbittorrent.get_torrents`. An empty list includes a summary of the states returned by Home Assistant.
