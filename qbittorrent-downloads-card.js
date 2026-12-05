@@ -20,6 +20,7 @@ class QBittorrentDownloadsCard extends HTMLElement {
   }
 
   setConfig(config) {
+    this.client = config.client;
     this.shadowRoot.querySelector("h2").textContent = config.title || "Downloading now";
   }
 
@@ -47,16 +48,22 @@ class QBittorrentDownloadsCard extends HTMLElement {
     const table = this.shadowRoot.querySelector("table");
     const message = this.shadowRoot.querySelector("small");
     try {
+      const client = this.client;
       const result = await this._hass.callWS({
-        type: "call_service", domain: "qbittorrent", service: "get_all_torrents",
-        service_data: { torrent_filter: "all" }, return_response: true
+        type: "call_service", domain: "qbittorrent", service: client ? "get_torrents" : "get_all_torrents",
+        service_data: client ? { device_id: client, torrent_filter: "all" } : { torrent_filter: "all" }, return_response: true
       });
-      const instances = result?.response?.all_torrents;
-      if (!instances || typeof instances !== "object" || Array.isArray(instances)) throw new Error("No response from the qBittorrent integration.");
+      if (client !== this.client) return;
+      const response = result?.response;
+      const instances = client && response?.torrents ? [response.torrents] : Object.values(response?.all_torrents || {});
+      if (!instances.length) throw new Error("No torrent list returned. Check the qBittorrent device selected in client.");
+      const states = new Map();
       const body = table.tBodies[0];
       body.replaceChildren();
-      for (const torrents of Object.values(instances)) {
+      for (const torrents of instances) {
         for (const [name, torrent] of Object.entries(torrents)) {
+          if (typeof torrent?.status !== "string") throw new Error("Torrent status missing from integration response.");
+          states.set(torrent.status, (states.get(torrent.status) || 0) + 1);
           if (!["downloading", "forcedDL", "metaDL", "forcedMetaDL"].includes(torrent.status)) continue;
           const row = body.insertRow();
           const title = row.insertCell();
@@ -74,7 +81,8 @@ class QBittorrentDownloadsCard extends HTMLElement {
       }
       table.hidden = !body.rows.length;
       message.hidden = !table.hidden;
-      message.textContent = "No torrents downloading.";
+      const summary = Array.from(states, ([state, count]) => count + " " + state).join(", ");
+      message.textContent = "No torrents downloading · " + (summary || "0 torrents returned");
     } catch (error) {
       table.hidden = true;
       message.hidden = false;
