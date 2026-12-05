@@ -51,10 +51,11 @@ class QBittorrentDownloadsCard extends HTMLElement {
         type: "call_service", domain: "qbittorrent", service: "get_all_torrents",
         service_data: { torrent_filter: "all" }, return_response: true
       });
-      if (!result?.response) throw new Error("No response from the qBittorrent integration.");
+      const instances = result?.response?.all_torrents;
+      if (!instances || typeof instances !== "object" || Array.isArray(instances)) throw new Error("No response from the qBittorrent integration.");
       const body = table.tBodies[0];
       body.replaceChildren();
-      for (const torrents of Object.values(result.response)) {
+      for (const torrents of Object.values(instances)) {
         for (const [name, torrent] of Object.entries(torrents)) {
           if (!["downloading", "forcedDL", "metaDL", "forcedMetaDL"].includes(torrent.status)) continue;
           const row = body.insertRow();
