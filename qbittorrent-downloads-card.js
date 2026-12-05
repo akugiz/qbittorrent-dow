@@ -9,14 +9,15 @@ class QBittorrentDownloadsCard extends HTMLElement {
         table { width: 100%; table-layout: fixed; border-collapse: collapse; }
         th, td { padding: 8px 3px; text-align: left; }
         th, small { color: var(--secondary-text-color); font-weight: normal; }
-        th:nth-child(2) { width: 24%; }
+        th:nth-child(2) { width: 18%; }
+        th.speed { width: 20%; }
         th:last-child { width: 22%; }
         td { border-top: 1px solid var(--divider-color); }
         td:first-child { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
         progress { display: block; width: 90%; height: 6px; accent-color: var(--primary-color); }
         [hidden] { display: none; }
       </style>
-      <ha-card><h2></h2><table hidden><thead><tr><th>Name</th><th>Progress</th><th>ETA</th></tr></thead><tbody></tbody></table><small>Loading downloads…</small></ha-card>`;
+      <ha-card><h2></h2><table hidden><thead><tr><th>Name</th><th>Progress</th><th class="speed" hidden>Speed</th><th>ETA</th></tr></thead><tbody></tbody></table><small>Loading downloads…</small></ha-card>`;
   }
 
   setConfig(config) {
@@ -58,9 +59,27 @@ class QBittorrentDownloadsCard extends HTMLElement {
       const instances = client && response?.torrents ? [response.torrents] : Object.values(response?.all_torrents || {});
       if (!instances.length) throw new Error("No torrent list returned. Check the qBittorrent device selected in client.");
       const states = new Map();
+      const hasRates = Boolean(this._hass.services?.qbittorrent_download_rates?.get_rates);
+      this.shadowRoot.querySelector("th.speed").hidden = !hasRates;
+      let rates = {};
+      if (hasRates) {
+        try {
+          const result = await this._hass.callWS({
+            type: "call_service", domain: "qbittorrent_download_rates", service: "get_rates",
+            service_data: {}, return_response: true
+          });
+          rates = result.response.rates;
+        } catch {
+          // Keep the existing download list usable when rate collection is unavailable.
+        }
+      }
+      const selectedEntry = client && this._hass.devices?.[client]?.identifiers
+        ?.find(([domain]) => domain === "qbittorrent")?.[1];
       const body = table.tBodies[0];
       body.replaceChildren();
-      for (const torrents of instances) {
+      for (const [index, torrents] of instances.entries()) {
+        const entryId = client ? selectedEntry : Object.keys(response.all_torrents)[index];
+        const instanceRates = rates[entryId] || (client && !entryId && Object.keys(rates).length === 1 ? Object.values(rates)[0] : {});
         for (const [name, torrent] of Object.entries(torrents)) {
           if (typeof torrent?.status !== "string") throw new Error("Torrent status missing from integration response.");
           states.set(torrent.status, (states.get(torrent.status) || 0) + 1);
@@ -76,6 +95,9 @@ class QBittorrentDownloadsCard extends HTMLElement {
           bar.value = percent;
           bar.setAttribute("aria-label", name);
           cell.append(bar);
+          if (hasRates) {
+            row.insertCell().textContent = this.formatRate(instanceRates[torrent.id]);
+          }
           row.insertCell().textContent = torrent.eta && torrent.eta !== "None" ? torrent.eta : "—";
         }
       }
@@ -90,6 +112,13 @@ class QBittorrentDownloadsCard extends HTMLElement {
     } finally {
       this.busy = false;
     }
+  }
+
+  formatRate(bytes) {
+    if (!Number.isFinite(bytes) || bytes < 0) return "—";
+    if (bytes < 1024) return bytes + " B/s";
+    if (bytes < 1048576) return (bytes / 1024).toFixed(1) + " KiB/s";
+    return (bytes / 1048576).toFixed(1) + " MiB/s";
   }
 
   getCardSize() { return 3; }
