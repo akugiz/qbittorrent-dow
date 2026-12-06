@@ -1,6 +1,6 @@
 # qBittorrent Downloads Card
 
-A compact Home Assistant dashboard card showing torrent names, progress bars and estimated time remaining. It refreshes every 15 seconds and hides queued, paused, stalled and seeding torrents.
+A Home Assistant card with download and upload tiles, lifetime totals, recent speed graphs, status counts, and a collapsible torrent list. It refreshes every 15 seconds. The graphs accumulate while the dashboard is open.
 
 ## Install
 
@@ -8,16 +8,21 @@ Set up Home Assistant’s built-in qBittorrent integration. The card uses its `q
 
 1. In HACS, add this GitHub repository as a custom repository in the Dashboard category.
 2. Install qBittorrent Downloads Card and refresh your browser.
-3. Edit your dashboard, select Add card → Manual and paste the following YAML.
+3. Edit your dashboard, select **Add card → qBittorrent Downloads Card** and choose the sections you want. Manual YAML also works.
 
 ```yaml
 type: custom:qbittorrent-downloads-card
-title: Downloading now
+title: qBittorrent
+show_downloads: true
+show_completed: true
+show_other: false
+show_download_speed: true
+show_upload_speed: true
 ```
 
 For manual installation, place the JavaScript file under `/config/www/` and register `/local/qbittorrent-downloads-card.js` as a JavaScript module in Dashboard resources.
 
-To track the same device as Seedbox Card, copy its `client:` line into this card's YAML. With a device selected the card calls `qbittorrent.get_torrents`. An empty list includes a summary of the states returned by Home Assistant.
+To track the same device as Seedbox Card, copy its `client:` line into this card's YAML. With a device selected the card calls `qbittorrent.get_torrents`. Leave the device empty to combine configured clients. The counts cover all torrents. The list shows downloading torrents by default. Enable **Completed torrents** to include finished and seeding torrents, or **Other torrents** for the remaining states. You can also toggle totals, graphs, counts, progress, ETA, ratio and per-torrent speed in the editor.
 
 ## Per-torrent download speed
 
@@ -27,4 +32,6 @@ Download this repository using **Code → Download ZIP**. Extract it and copy th
 qbittorrent_download_rates:
 ```
 
-Update the dashboard card through HACS and refresh the browser. The Speed column appears automatically when the companion service is available. It reads qBittorrent’s reported bytes per second for each torrent, matched by instance and torrent hash. An unavailable measurement displays a dash.
+Update the dashboard card through HACS and refresh the browser. The optional companion supplies per-torrent download speeds by instance and torrent hash. Version 1.1.0 also supplies server-wide speeds and lifetime totals. If you already installed the companion manually, replace its folder with the updated version and restart Home Assistant.
+
+Without the companion, the transfer tiles look for qBittorrent’s Home Assistant speed and lifetime sensors. A dash means no measurement is available. The torrent filters and progress list work with the built-in integration alone.
