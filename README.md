@@ -25,6 +25,8 @@ For manual installation, place the JavaScript file under `/config/www/` and regi
 
 To track the same device as Seedbox Card, copy its `client:` line into this card's YAML. With a device selected the card calls `qbittorrent.get_torrents`. Leave the device empty to combine configured clients. The counts cover all torrents. The list shows downloading torrents by default. Enable **Completed torrents** to include finished and seeding torrents, or **Other torrents** for the remaining states. You can also toggle totals, graphs, counts, progress, ETA, ratio and per-torrent speed in the editor.
 
+In the expanded **Torrents** section, tap **All**, **Downloading**, **Seeding**, or **Paused** to switch views. Each button shows a live count across the selected clients. **All** includes queued and errored torrents. **Seeding** includes idle seeds; **Paused** includes stopped uploads and downloads. The editor switches set the starting view. A custom combination is available under **Configured**.
+
 ## Per-torrent download speed
 
 Download this repository using **Code → Download ZIP**. Extract it and copy the entire `custom_components/qbittorrent_download_rates` folder into your Home Assistant `/config/custom_components/` directory. Add the following top-level line to `/config/configuration.yaml` and restart Home Assistant:

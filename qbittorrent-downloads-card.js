@@ -18,6 +18,13 @@ const QB_DEFAULTS = Object.fromEntries(Object.keys(QB_OPTIONS).map(key =>
 const downloading = new Set(["downloading", "forcedDL", "metaDL", "forcedMetaDL"]);
 const completed = new Set(["uploading", "stalledUP", "checkingUP", "stoppedUP", "queuedUP", "forcedUP", "pausedUP"]);
 const paused = new Set(["stoppedUP", "pausedUP", "stoppedDL", "pausedDL"]);
+const seeding = new Set(["uploading", "forcedUP", "stalledUP"]);
+const torrentViews = {
+  all: {label: "All", matches: () => true},
+  downloads: {label: "Downloading", matches: row => downloading.has(row.status)},
+  seeding: {label: "Seeding", matches: row => seeding.has(row.status)},
+  paused: {label: "Paused", matches: row => paused.has(row.status)},
+};
 const errors = new Set(["error", "missingFiles"]);
 const labels = {
   downloading: "Downloading", forcedDL: "Downloading", metaDL: "Getting metadata",
@@ -43,6 +50,13 @@ class QBittorrentDownloadsCard extends HTMLElement {
     this.history = [];
     this.collapsed = false;
     this.shadowRoot.addEventListener("click", event => {
+      const tab = event.target.closest("button[data-view]");
+      if (tab) {
+        this.view = tab.dataset.view;
+        this.render();
+        this.shadowRoot.querySelector(`button[data-view="${this.view}"]`)?.focus();
+        return;
+      }
       if (event.target.closest(".toggle")) {
         this.collapsed = !this.collapsed;
         this.render();
@@ -66,7 +80,8 @@ class QBittorrentDownloadsCard extends HTMLElement {
     };
   }
   setConfig(config) {
-    const changed = this.config?.client !== config.client;
+    const previous = this.config;
+    const changed = previous?.client !== config.client;
     const seconds = Number(config.refresh_interval);
     const interval = Number.isInteger(seconds) && seconds >= 1 && seconds <= 300 ? seconds : DEFAULT_REFRESH_SECONDS;
     if (this.timer && this.config?.refresh_interval !== interval) {
@@ -74,6 +89,9 @@ class QBittorrentDownloadsCard extends HTMLElement {
       this.timer = null;
     }
     this.config = {...QB_DEFAULTS, title:"qBittorrent", ...config, refresh_interval:interval};
+    if (!previous || changed || ["show_downloads", "show_completed", "show_other"].some(key => previous[key] !== this.config[key])) {
+      this.view = null;
+    }
     if (changed) {
       this.history = [];
       this.snapshot = null;
@@ -204,13 +222,28 @@ class QBittorrentDownloadsCard extends HTMLElement {
         content += '<div class="counts">'+Object.entries(counts).map(([k,v])=>'<div><b>'+v+'</b><small>'+k+'</small></div>').join("")+'</div>';
       }
       if (c.show_downloads || c.show_completed || c.show_other) {
-        const visible = rows.filter(t => c["show_" + t.group]);
+        const configured = !c.show_other && !c.show_completed ? "downloads"
+          : c.show_other && c.show_completed && c.show_downloads ? "all" : "configured";
+        const selected = this.view || configured;
+        const views = {...torrentViews};
+        if (configured === "configured") {
+          views.configured = {label: "Configured", matches: row => c["show_" + row.group]};
+        }
+        const visible = rows.filter(views[selected].matches);
         content += '<button type="button" class="toggle" aria-expanded="'+!this.collapsed+'">Torrents <span>'+visible.length+' / '+rows.length+' '+(this.collapsed ? "▸" : "▾")+'</span></button>';
+        if (!this.collapsed) {
+          content += '<div class="torrent-views" role="group" aria-label="Torrent filters">' +
+            Object.entries(views).map(([key, view]) =>
+              `<button type="button" data-view="${key}" aria-pressed="${selected === key}">${view.label} · ${rows.filter(view.matches).length}</button>`
+            ).join("") + '</div>';
+        }
         if (!this.collapsed) content += visible.length ? '<ul>'+visible.map(t=>this.row(t)).join("")+'</ul>' : '<small>No torrents match the selected filters.</small>';
       }
     }
+    const focusedView = this.shadowRoot.activeElement?.dataset.view;
     this.shadowRoot.innerHTML = '<style>'+QB_STYLE+'</style><ha-card><header><ha-icon icon="mdi:download-network-outline"></ha-icon><h2>'+escapeText(c.title || "qBittorrent")+'</h2>'+
       (status ? '<span class="badge">'+status+'</span>' : "")+'</header>'+content+'</ha-card>';
+    if (focusedView) this.shadowRoot.querySelector(`button[data-view="${focusedView}"]`)?.focus({preventScroll:true});
   }
   getCardSize() { return 4; }
 }
@@ -226,6 +259,9 @@ const QB_STYLE = `
   svg{position:absolute;bottom:0;left:0;width:100%;height:22px;color:var(--success-color,#65a96a)}.tile:nth-child(2) svg{color:var(--primary-color)}
   polyline{fill:none;stroke:currentColor;stroke-width:1.5;vector-effect:non-scaling-stroke}
   .counts{gap:4px;flex-wrap:wrap}.counts>div{text-align:center;padding:6px 2px}.counts small{display:block;font-size:11px}
+  .torrent-views{display:flex;flex-wrap:wrap;gap:5px;margin-bottom:8px}
+  .torrent-views button{padding:5px 10px;border:1px solid var(--divider-color);border-radius:16px;background:var(--secondary-background-color);color:var(--primary-text-color);font:inherit;font-size:12px;cursor:pointer}
+  .torrent-views button[aria-pressed=true]{background:var(--primary-color);color:var(--text-primary-color,white)}
   .toggle{width:100%;justify-content:space-between;padding:8px 0;border:0;background:transparent;color:inherit;font:inherit;cursor:pointer}
   ul{margin:0;padding:0;list-style:none}li{padding:8px 0;border-top:1px solid var(--divider-color)}.name{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   progress{display:block;width:100%;height:6px;margin:4px 0;accent-color:var(--success-color,#65a96a)}small{color:var(--secondary-text-color)}
