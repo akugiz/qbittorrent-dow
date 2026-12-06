@@ -1,6 +1,6 @@
 # qBittorrent Downloads Card
 
-A Home Assistant card with download and upload tiles, lifetime totals, recent speed graphs, status counts, and a collapsible torrent list. It refreshes every 15 seconds. The graphs accumulate while the dashboard is open.
+A Home Assistant card with download and upload tiles, lifetime totals, recent speed graphs, status counts, and a collapsible torrent list. It refreshes every 3 seconds by default. Change **Refresh interval (seconds)** in the visual editor to any whole number from 1 to 300. The graphs accumulate while the dashboard is open.
 
 ## Install
 
@@ -13,6 +13,7 @@ Set up Home Assistant’s built-in qBittorrent integration. The card uses its `q
 ```yaml
 type: custom:qbittorrent-downloads-card
 title: qBittorrent
+refresh_interval: 3
 show_downloads: true
 show_completed: true
 show_other: false
