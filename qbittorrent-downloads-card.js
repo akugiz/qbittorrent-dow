@@ -12,6 +12,7 @@ const QB_OPTIONS = {
   show_eta: "Time remaining",
   show_ratio: "Share ratio",
 };
+const DEFAULT_REFRESH_SECONDS = 3;
 const QB_DEFAULTS = Object.fromEntries(Object.keys(QB_OPTIONS).map(key =>
   [key, !["show_completed", "show_other"].includes(key)]));
 const downloading = new Set(["downloading", "forcedDL", "metaDL", "forcedMetaDL"]);
@@ -50,20 +51,29 @@ class QBittorrentDownloadsCard extends HTMLElement {
     });
   }
 
-  static getStubConfig() { return { title: "qBittorrent", ...QB_DEFAULTS }; }
+  static getStubConfig() { return { title: "qBittorrent", refresh_interval: DEFAULT_REFRESH_SECONDS, ...QB_DEFAULTS }; }
   static getConfigForm() {
     return {
       schema: [
         {name:"title", selector:{text:{}}},
+        {name:"refresh_interval", default:DEFAULT_REFRESH_SECONDS, selector:{number:{
+          min:1, max:300, step:1, mode:"box", unit_of_measurement:"s",
+        }}},
         {name:"client", selector:{device:{integration:"qbittorrent"}}},
         ...Object.keys(QB_OPTIONS).map(name => ({name, default:QB_DEFAULTS[name], selector:{boolean:{}}})),
       ],
-      computeLabel: field => QB_OPTIONS[field.name] || ({title:"Card title", client:"qBittorrent device (optional)"}[field.name]),
+      computeLabel: field => QB_OPTIONS[field.name] || ({title:"Card title", refresh_interval:"Refresh interval (seconds)", client:"qBittorrent device (optional)"}[field.name]),
     };
   }
   setConfig(config) {
     const changed = this.config?.client !== config.client;
-    this.config = {...QB_DEFAULTS, title:"qBittorrent", ...config};
+    const seconds = Number(config.refresh_interval);
+    const interval = Number.isInteger(seconds) && seconds >= 1 && seconds <= 300 ? seconds : DEFAULT_REFRESH_SECONDS;
+    if (this.timer && this.config?.refresh_interval !== interval) {
+      clearInterval(this.timer);
+      this.timer = null;
+    }
+    this.config = {...QB_DEFAULTS, title:"qBittorrent", ...config, refresh_interval:interval};
     if (changed) {
       this.history = [];
       this.snapshot = null;
@@ -78,7 +88,7 @@ class QBittorrentDownloadsCard extends HTMLElement {
   disconnectedCallback() { clearInterval(this.timer); this.timer = null; }
   start() {
     if (!this.isConnected || !this.config || !this._hass || this.timer) return;
-    this.timer = setInterval(() => this.refresh(), 15000);
+    this.timer = setInterval(() => this.refresh(), this.config.refresh_interval * 1000);
     this.refresh();
   }
 
